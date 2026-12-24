@@ -79,7 +79,7 @@ module SimpleAcp
 
       def dispatch(route, request, call)
         case route.method
-        when "session/new"    then -> { new_session(route, request) }
+        when "session/new"    then -> { new_session(route, request, call) }
         when "session/prompt" then prompt(request, call)
         when *OPENERS.keys    then -> { open_session(route, request) }
         else
@@ -119,9 +119,12 @@ module SimpleAcp
 
       # --- sessions ----------------------------------------------------------
 
-      def new_session(route, request)
+      # The client learns the session's id from the answer, so updates the
+      # handler sends wait until after it.
+      def new_session(route, request, call)
         check_setup(request)
-        session = Session.new(SecureRandom.uuid, request, self)
+        session = Session.new(SecureRandom.uuid, request, self, hold: true)
+        call.after_result { session.release }
         result  = (handler = @agent.handler(:new_session)) && invoke(handler, session, request)
         remember(session)
         reply(route, { session_id: session.id, **fields(result) })

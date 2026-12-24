@@ -28,7 +28,7 @@ SimpleAcp.agent("echo", version: "1.0") do
 end.run
 ```
 
-That is a complete agent. Make the file executable and name it in your editor's agent settings.
+That is a complete agent. To run it in an editor, give the editor the full path of Ruby and of this file. [Try it in Zed](https://madbomber.github.io/simple_acp/zed/) shows the settings, and a demo agent with every feature.
 
 A `turn` is one prompt and all you do to answer it:
 
@@ -55,7 +55,7 @@ end
 |---|---|
 | `say`, `think` | stream the answer, or the reasoning |
 | `plan`, `tool_call`, `update` | show progress |
-| `ask_permission` | asks the user to approve a tool call |
+| `call.ask_permission` | asks the user to approve a tool call |
 | `ask(message, **fields)` | asks the user to fill in a form |
 | `read_file`, `write_file` | use the editor's files, unsaved changes included |
 | `run(command, *args)` | runs a command in the editor's terminal |
@@ -74,13 +74,31 @@ Defining a handler advertises what it supports. Add `on_load_session` and the ed
 | `on_authenticate`, `on_logout`, `on_auth_status` | `request` |
 | `on_extension("_yours/method")` | `params` |
 
-Return a hash with the fields of the answer, or nothing if there are none. `session.data` is a hash of your own that lasts as long as the session.
+Return a hash with the fields of the answer, or `nil` if there are none. `session.data` is a hash of your own that lasts as long as the session. Here is an agent that keeps its conversations:
+
+```ruby
+SAVED = Hash.new { |all, id| all[id] = [] }
+
+keeper = SimpleAcp.agent("keeper") do
+  on_prompt do |turn|
+    SAVED[turn.session.id] << turn.text
+    turn.say "I have #{SAVED[turn.session.id].size} so far."
+  end
+
+  on_list_sessions { { sessions: SAVED.keys.map { |id| { session_id: id, cwd: "/" } } } }
+
+  on_load_session do |session|
+    SAVED[session.id].each { |text| session.replay_user(text) }
+    nil
+  end
+end
+```
 
 `accepts :image, :audio, :embedded_context` takes more than text in prompts. You can also subclass `SimpleAcp::Agent` and define methods named `prompt`, `new_session` and so on.
 
 ### Cancelling just works
 
-When the user cancels, the call your agent is waiting in, or its next one, raises `SimpleAcp::Cancelled`. Commands are killed, open tool calls are marked failed, and the prompt ends as `cancelled`. For work the gem cannot see, such as a request to a model, use `turn.on_cancel { ... }`.
+When the user cancels, the call your agent is waiting in, or its next one, raises `SimpleAcp::Cancelled`. Commands are killed, a `tool_call` whose block is still running is marked failed, and the prompt ends as `cancelled`. For work the gem cannot see, such as a request to a model, use `turn.on_cancel { ... }`.
 
 ### `puts` is safe
 
@@ -112,6 +130,18 @@ reply.tool_calls  # each tool call's latest state, by id
 
 `session.cancel` stops a prompt from another thread. `session.set(:model, :opus)` changes one of the agent's options, listed in `session.config_options`.
 
+| Call | Does |
+|---|---|
+| `client.sessions` | lists saved sessions |
+| `client.load_session(id) { \|update\| ... }` | reopens one and replays it to the block |
+| `client.resume_session(id)` | reopens one without replaying it |
+| `client.supports?(:session_capabilities, :list)` | tells whether the agent can do something |
+| `client.authenticate(method_id)` | signs in with one of `client.auth_methods` |
+| `session.mode = "plan"` | switches to one of `session.modes` |
+| `session.commands` | the agent's slash commands |
+
+Calls the agent does not support raise `SimpleAcp::Unsupported`. `connect` also takes `env:`, `chdir:`, `timeout:` for starting up, and `stderr:`, a callable or an IO that receives the agent's error output. Without a block, `connect` returns the client, and you call `client.close` when done.
+
 ### What the agent may do
 
 By default an agent gets nothing from your side: permission requests are rejected, and it has no access to files or commands through you. An agent such as Claude Code also has tools of its own, which follow its own settings.
@@ -131,6 +161,8 @@ SimpleAcp.connect("my-agent",
 | `elicitation:` | a callable that returns the answers to a form |
 | `on_update:` | a callable for every update of every session |
 
+Your own `files:` object has the methods `read_text_file(request, session)`, which returns `{ content: }`, and, if you allow writing, `write_text_file(request, session)`. For `terminals:`, write the methods `SimpleAcp::Terminals` has: `create_terminal`, `terminal_output`, `wait_for_terminal_exit`, `kill_terminal` and `release_terminal`, each taking `(request, session)`.
+
 `SimpleAcp::Files` stays inside the session's directories, follows symbolic links before checking, and refuses to write to places that decide what gets run, such as `.git` and `.vscode`. `Terminals` is not a sandbox: a command that is allowed to run can do anything you can.
 
 ### Prompts with more than text
@@ -148,7 +180,7 @@ Invalid params: Invalid value for config option model: nope. (SimpleAcp::Invalid
 my-agent exited with status 3: no API key found (SimpleAcp::ConnectionClosed)
 ```
 
-In an agent, raise `SimpleAcp::AuthRequired`, `InvalidParams`, `ResourceNotFound` or another `ProtocolError` to choose what the client sees. Any other exception goes to stderr, and the client is told only "Internal error", so nothing private leaks.
+In an agent, raise `SimpleAcp::AuthRequired`, `InvalidParams`, `ResourceNotFound` or another `ProtocolError` to choose what the client sees. Any other exception goes to stderr, and the request fails with only "Internal error". One exception to that: when the block of a `tool_call` raises, the user sees the exception's message in the failed tool call. Rescue it inside the block if it may hold something private.
 
 ## Every message is a Ruby object
 

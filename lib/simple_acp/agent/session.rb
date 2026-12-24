@@ -13,7 +13,9 @@ module SimpleAcp
 
       attr_reader :id, :cwd, :mcp_servers, :additional_directories, :data, :client, :turn
 
-      def initialize(id, setup, client)
+      # @param hold [Boolean] keeps updates back until {#release}
+      def initialize(id, setup, client, hold: false)
+        @held   = [] if hold
         @id     = id
         @cwd    = setup.cwd
         @client = client
@@ -29,8 +31,16 @@ module SimpleAcp
         client.require!(*GATED_UPDATES[kind]) if GATED_UPDATES.key?(kind)
         update  = V1::SessionUpdate.new(session_update: kind, **fields)
         message = V1::SessionNotification.new(session_id: id, update:)
-        client.connection.notify("session/update", message.to_wire)
+        @lock.synchronize { @held ? @held << message : notify(message) }
         nil
+      end
+
+      # @api private
+      def release
+        @lock.synchronize do
+          held, @held = @held, nil
+          held&.each { notify(it) }
+        end
       end
 
       def say(content) = chunk(:agent_message_chunk, content)
@@ -62,6 +72,8 @@ module SimpleAcp
       def end_turn = @lock.synchronize { @turn = nil }
 
       private
+
+      def notify(message) = client.connection.notify("session/update", message.to_wire)
 
       def chunk(kind, content)
         Content.wrap(content).each { update(kind, content: it) }
