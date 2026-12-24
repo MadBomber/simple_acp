@@ -1,6 +1,17 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.1] - 2026-12-23
+
+### Added
+
+- `examples/demo_agent.rb`, which shows every feature in an editor, and a guide for Zed.
+- The README explains saved sessions, more client calls and your own file service. Tests
+  run every Ruby example in it.
+
+### Fixed
+
+- Updates sent from `on_new_session`, such as slash commands, now follow the answer that
+  names the session. Before, an editor could drop them.
 
 ## [0.1.0] - 2026-12-23
 

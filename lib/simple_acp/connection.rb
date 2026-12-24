@@ -24,7 +24,14 @@ module SimpleAcp
         @lock    = Mutex.new
       end
 
-      def respond(result) = answer("result" => result)
+      # Runs the block once the result is sent. An error skips it.
+      def after_result(&block) = @after = block
+
+      def respond(result)
+        answer("result" => result)
+        @after&.call
+      end
+
       def fail(error) = answer("error" => error.to_wire)
 
       private

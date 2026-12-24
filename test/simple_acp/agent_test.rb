@@ -56,6 +56,19 @@ class AgentTest < AcpTest
     end
   end
 
+  def test_updates_from_the_new_session_handler_follow_the_answer
+    greeter = agent { on_new_session { |session| session.commands(help: "Help"); nil } }
+    near, far = SimpleAcp::Transport.pair
+    greeter.serve(far)
+    near.write '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}'
+    near.write '{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/","mcpServers":[]}}' if near.read
+    answer, update = Array.new(2) { JSON.parse(near.read) }
+    assert_equal 2, answer["id"]
+    assert_equal answer.dig("result", "sessionId"), update.dig("params", "sessionId")
+  ensure
+    near.close
+  end
+
   def test_session_data_lasts_between_turns
     counter = agent { on_prompt { |turn| turn.say((turn.session.data[:n] = turn.session.data.fetch(:n, 0) + 1).to_s) } }
     connect(counter) do |client|

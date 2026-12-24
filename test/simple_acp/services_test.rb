@@ -66,31 +66,6 @@ class ServicesTest < AcpTest
     assert_equal ["1\n#{@dir}\n", 4, false], [result.output, result.exit_code, result.success?]
   end
 
-  # The longer agent in the README.
-  def test_the_readme_agent
-    File.write("#{@dir}/config.yml", "port: 80\n")
-    fixer = agent do
-      on_prompt do |turn|
-        turn.plan("Read the config" => :in_progress, "Fix the port" => :pending)
-        text = turn.tool_call("Read config.yml", kind: :read) { turn.read_file("config.yml") }
-        turn.tool_call("Change the port", kind: :edit) do |call|
-          call.diff("#{turn.session.cwd}/config.yml", text, text.sub("80", "8080"))
-          next "Not allowed" unless call.ask_permission.allowed?
-
-          turn.write_file("config.yml", text.sub("80", "8080"))
-        end
-        result = turn.run("grep", "8080", "config.yml")
-        turn.say result.success? ? "Done." : "Failed"
-      end
-    end
-    [[:reject, "Failed"], [:allow, "Done."]].each do |permission, answer|
-      connect(fixer, files: true, terminals: true, permission:) do |client|
-        assert_equal answer, client.new_session(cwd: @dir).prompt("fix").text
-      end
-    end
-    assert_equal "port: 8080\n", File.read("#{@dir}/config.yml")
-  end
-
   def test_commands_can_be_refused
     runner = agent { on_prompt { |turn| turn.run("touch", "made") } }
     refuse = SimpleAcp::Terminals.new { |request| request.command != "touch" }
