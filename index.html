@@ -16,6 +16,8 @@
       
       
       
+        <link rel="next" href="zed/">
+      
       
         
       
@@ -237,6 +239,25 @@
     
   
   Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="zed/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Try it in Zed
 
       </a>
     </li>
@@ -536,6 +557,33 @@
   
 
     
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="zed/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Try it in Zed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
   </ul>
 </nav>
                   </div>
@@ -793,7 +841,7 @@
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="n">on_prompt</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">turn</span><span class="o">|</span><span class="w"> </span><span class="n">turn</span><span class="o">.</span><span class="n">say</span><span class="w"> </span><span class="s2">"You said: </span><span class="si">#{</span><span class="n">turn</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">}</span>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">end</span><span class="o">.</span><span class="n">run</span>
 </span></code></pre></div>
-<p>That is a complete agent. Make the file executable and name it in your editor's agent settings.</p>
+<p>That is a complete agent. To run it in an editor, give the editor the full path of Ruby and of this file. <a href="https://madbomber.github.io/simple_acp/zed/">Try it in Zed</a> shows the settings, and a demo agent with every feature.</p>
 <p>A <code>turn</code> is one prompt and all you do to answer it:</p>
 <div class="language-ruby highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">on_prompt</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">turn</span><span class="o">|</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="n">turn</span><span class="o">.</span><span class="n">think</span><span class="w"> </span><span class="s2">"Looking at the config first."</span>
@@ -829,7 +877,7 @@
 <td>show progress</td>
 </tr>
 <tr>
-<td><code>ask_permission</code></td>
+<td><code>call.ask_permission</code></td>
 <td>asks the user to approve a tool call</td>
 </tr>
 <tr>
@@ -886,37 +934,92 @@
 </tr>
 </tbody>
 </table>
-<p>Return a hash with the fields of the answer, or nothing if there are none. <code>session.data</code> is a hash of your own that lasts as long as the session.</p>
+<p>Return a hash with the fields of the answer, or <code>nil</code> if there are none. <code>session.data</code> is a hash of your own that lasts as long as the session. Here is an agent that keeps its conversations:</p>
+<div class="language-ruby highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="no">SAVED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">Hash</span><span class="o">.</span><span class="n">new</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">all</span><span class="p">,</span><span class="w"> </span><span class="nb">id</span><span class="o">|</span><span class="w"> </span><span class="n">all</span><span class="o">[</span><span class="nb">id</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">[]</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">keeper</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">.</span><span class="n">agent</span><span class="p">(</span><span class="s2">"keeper"</span><span class="p">)</span><span class="w"> </span><span class="k">do</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="n">on_prompt</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">turn</span><span class="o">|</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="no">SAVED</span><span class="o">[</span><span class="n">turn</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">id</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">turn</span><span class="o">.</span><span class="n">text</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="n">turn</span><span class="o">.</span><span class="n">say</span><span class="w"> </span><span class="s2">"I have </span><span class="si">#{</span><span class="no">SAVED</span><span class="o">[</span><span class="n">turn</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">id</span><span class="o">].</span><span class="n">size</span><span class="si">}</span><span class="s2"> so far."</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="k">end</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="n">on_list_sessions</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="ss">sessions</span><span class="p">:</span><span class="w"> </span><span class="no">SAVED</span><span class="o">.</span><span class="n">keys</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="nb">id</span><span class="o">|</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="ss">session_id</span><span class="p">:</span><span class="w"> </span><span class="nb">id</span><span class="p">,</span><span class="w"> </span><span class="ss">cwd</span><span class="p">:</span><span class="w"> </span><span class="s2">"/"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">  </span><span class="n">on_load_session</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">session</span><span class="o">|</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span><span class="no">SAVED</span><span class="o">[</span><span class="n">session</span><span class="o">.</span><span class="n">id</span><span class="o">].</span><span class="n">each</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">text</span><span class="o">|</span><span class="w"> </span><span class="n">session</span><span class="o">.</span><span class="n">replay_user</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="kp">nil</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">  </span><span class="k">end</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="k">end</span>
+</span></code></pre></div>
 <p><code>accepts :image, :audio, :embedded_context</code> takes more than text in prompts. You can also subclass <code>SimpleAcp::Agent</code> and define methods named <code>prompt</code>, <code>new_session</code> and so on.</p>
 <h3 id="cancelling-just-works">Cancelling just works<a class="headerlink" href="#cancelling-just-works" title="Permanent link">&para;</a></h3>
-<p>When the user cancels, the call your agent is waiting in, or its next one, raises <code>SimpleAcp::Cancelled</code>. Commands are killed, open tool calls are marked failed, and the prompt ends as <code>cancelled</code>. For work the gem cannot see, such as a request to a model, use <code>turn.on_cancel { ... }</code>.</p>
+<p>When the user cancels, the call your agent is waiting in, or its next one, raises <code>SimpleAcp::Cancelled</code>. Commands are killed, a <code>tool_call</code> whose block is still running is marked failed, and the prompt ends as <code>cancelled</code>. For work the gem cannot see, such as a request to a model, use <code>turn.on_cancel { ... }</code>.</p>
 <h3 id="puts-is-safe"><code>puts</code> is safe<a class="headerlink" href="#puts-is-safe" title="Permanent link">&para;</a></h3>
 <p>The protocol runs over stdout, where one stray line would break it. <code>run</code> keeps the real stdout to itself and points <code>$stdout</code> at stderr, for programs your agent starts as well.</p>
 <h2 id="drive-an-agent">Drive an agent<a class="headerlink" href="#drive-an-agent" title="Permanent link">&para;</a></h2>
-<div class="language-ruby highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">require</span><span class="w"> </span><span class="s2">"simple_acp"</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="no">SimpleAcp</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">"claude-agent-acp"</span><span class="p">)</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">client</span><span class="o">|</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="n">session</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="o">.</span><span class="n">new_session</span><span class="p">(</span><span class="ss">cwd</span><span class="p">:</span><span class="w"> </span><span class="s2">"/path/to/project"</span><span class="p">)</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nb">puts</span><span class="w"> </span><span class="n">session</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="s2">"What does this project do?"</span><span class="p">)</span><span class="o">.</span><span class="n">text</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="k">end</span>
+<div class="language-ruby highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">require</span><span class="w"> </span><span class="s2">"simple_acp"</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="no">SimpleAcp</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">"claude-agent-acp"</span><span class="p">)</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">client</span><span class="o">|</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="n">session</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="o">.</span><span class="n">new_session</span><span class="p">(</span><span class="ss">cwd</span><span class="p">:</span><span class="w"> </span><span class="s2">"/path/to/project"</span><span class="p">)</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nb">puts</span><span class="w"> </span><span class="n">session</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="s2">"What does this project do?"</span><span class="p">)</span><span class="o">.</span><span class="n">text</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">end</span>
 </span></code></pre></div>
 <p>To follow along, give <code>prompt</code> a block:</p>
-<div class="language-ruby highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">reply</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">session</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="s2">"Fix the failing test"</span><span class="p">,</span><span class="w"> </span><span class="ss">timeout</span><span class="p">:</span><span class="w"> </span><span class="mi">600</span><span class="p">)</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">update</span><span class="o">|</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="k">case</span><span class="w"> </span><span class="n">update</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="k">when</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">V1</span><span class="o">::</span><span class="no">SessionUpdate</span><span class="o">::</span><span class="no">AgentMessageChunk</span><span class="w"> </span><span class="k">then</span><span class="w"> </span><span class="nb">print</span><span class="w"> </span><span class="n">update</span><span class="o">.</span><span class="n">content</span><span class="o">.</span><span class="n">text</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="k">when</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">V1</span><span class="o">::</span><span class="no">SessionUpdate</span><span class="o">::</span><span class="no">ToolCall</span><span class="w">          </span><span class="k">then</span><span class="w"> </span><span class="nb">puts</span><span class="w"> </span><span class="s2">"[</span><span class="si">#{</span><span class="n">update</span><span class="o">.</span><span class="n">kind</span><span class="si">}</span><span class="s2">] </span><span class="si">#{</span><span class="n">update</span><span class="o">.</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="k">end</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">end</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">reply</span><span class="o">.</span><span class="n">stop_reason</span><span class="w"> </span><span class="c1"># "end_turn"</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="n">reply</span><span class="o">.</span><span class="n">tool_calls</span><span class="w">  </span><span class="c1"># each tool call's latest state, by id</span>
+<div class="language-ruby highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">reply</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">session</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="s2">"Fix the failing test"</span><span class="p">,</span><span class="w"> </span><span class="ss">timeout</span><span class="p">:</span><span class="w"> </span><span class="mi">600</span><span class="p">)</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">update</span><span class="o">|</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="k">case</span><span class="w"> </span><span class="n">update</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="k">when</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">V1</span><span class="o">::</span><span class="no">SessionUpdate</span><span class="o">::</span><span class="no">AgentMessageChunk</span><span class="w"> </span><span class="k">then</span><span class="w"> </span><span class="nb">print</span><span class="w"> </span><span class="n">update</span><span class="o">.</span><span class="n">content</span><span class="o">.</span><span class="n">text</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="k">when</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">V1</span><span class="o">::</span><span class="no">SessionUpdate</span><span class="o">::</span><span class="no">ToolCall</span><span class="w">          </span><span class="k">then</span><span class="w"> </span><span class="nb">puts</span><span class="w"> </span><span class="s2">"[</span><span class="si">#{</span><span class="n">update</span><span class="o">.</span><span class="n">kind</span><span class="si">}</span><span class="s2">] </span><span class="si">#{</span><span class="n">update</span><span class="o">.</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="k">end</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="k">end</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="n">reply</span><span class="o">.</span><span class="n">stop_reason</span><span class="w"> </span><span class="c1"># "end_turn"</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">reply</span><span class="o">.</span><span class="n">tool_calls</span><span class="w">  </span><span class="c1"># each tool call's latest state, by id</span>
 </span></code></pre></div>
 <p><code>session.cancel</code> stops a prompt from another thread. <code>session.set(:model, :opus)</code> changes one of the agent's options, listed in <code>session.config_options</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>client.sessions</code></td>
+<td>lists saved sessions</td>
+</tr>
+<tr>
+<td><code>client.load_session(id) { \|update\| ... }</code></td>
+<td>reopens one and replays it to the block</td>
+</tr>
+<tr>
+<td><code>client.resume_session(id)</code></td>
+<td>reopens one without replaying it</td>
+</tr>
+<tr>
+<td><code>client.supports?(:session_capabilities, :list)</code></td>
+<td>tells whether the agent can do something</td>
+</tr>
+<tr>
+<td><code>client.authenticate(method_id)</code></td>
+<td>signs in with one of <code>client.auth_methods</code></td>
+</tr>
+<tr>
+<td><code>session.mode = "plan"</code></td>
+<td>switches to one of <code>session.modes</code></td>
+</tr>
+<tr>
+<td><code>session.commands</code></td>
+<td>the agent's slash commands</td>
+</tr>
+</tbody>
+</table>
+<p>Calls the agent does not support raise <code>SimpleAcp::Unsupported</code>. <code>connect</code> also takes <code>env:</code>, <code>chdir:</code>, <code>timeout:</code> for starting up, and <code>stderr:</code>, a callable or an IO that receives the agent's error output. Without a block, <code>connect</code> returns the client, and you call <code>client.close</code> when done.</p>
 <h3 id="what-the-agent-may-do">What the agent may do<a class="headerlink" href="#what-the-agent-may-do" title="Permanent link">&para;</a></h3>
 <p>By default an agent gets nothing from your side: permission requests are rejected, and it has no access to files or commands through you. An agent such as Claude Code also has tools of its own, which follow its own settings.</p>
-<div class="language-ruby highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="no">SimpleAcp</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">"my-agent"</span><span class="p">,</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">                  </span><span class="ss">permission</span><span class="p">:</span><span class="w"> </span><span class="o">-&gt;</span><span class="p">(</span><span class="n">request</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">request</span><span class="o">.</span><span class="n">tool_call</span><span class="o">.</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"read"</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="ss">:allow</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="ss">:reject</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">                  </span><span class="ss">files</span><span class="p">:</span><span class="w">      </span><span class="kp">true</span><span class="p">,</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">                  </span><span class="ss">terminals</span><span class="p">:</span><span class="w">  </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">Terminals</span><span class="o">.</span><span class="n">new</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">request</span><span class="o">|</span><span class="w"> </span><span class="n">request</span><span class="o">.</span><span class="n">command</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"git"</span><span class="w"> </span><span class="p">})</span>
+<div class="language-ruby highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="no">SimpleAcp</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">"my-agent"</span><span class="p">,</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">                  </span><span class="ss">permission</span><span class="p">:</span><span class="w"> </span><span class="o">-&gt;</span><span class="p">(</span><span class="n">request</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">request</span><span class="o">.</span><span class="n">tool_call</span><span class="o">.</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"read"</span><span class="w"> </span><span class="p">?</span><span class="w"> </span><span class="ss">:allow</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="ss">:reject</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">                  </span><span class="ss">files</span><span class="p">:</span><span class="w">      </span><span class="kp">true</span><span class="p">,</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">                  </span><span class="ss">terminals</span><span class="p">:</span><span class="w">  </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">Terminals</span><span class="o">.</span><span class="n">new</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">request</span><span class="o">|</span><span class="w"> </span><span class="n">request</span><span class="o">.</span><span class="n">command</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"git"</span><span class="w"> </span><span class="p">})</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -948,33 +1051,34 @@
 </tr>
 </tbody>
 </table>
+<p>Your own <code>files:</code> object has the methods <code>read_text_file(request, session)</code>, which returns <code>{ content: }</code>, and, if you allow writing, <code>write_text_file(request, session)</code>. For <code>terminals:</code>, write the methods <code>SimpleAcp::Terminals</code> has: <code>create_terminal</code>, <code>terminal_output</code>, <code>wait_for_terminal_exit</code>, <code>kill_terminal</code> and <code>release_terminal</code>, each taking <code>(request, session)</code>.</p>
 <p><code>SimpleAcp::Files</code> stays inside the session's directories, follows symbolic links before checking, and refuses to write to places that decide what gets run, such as <code>.git</code> and <code>.vscode</code>. <code>Terminals</code> is not a sandbox: a command that is allowed to run can do anything you can.</p>
 <h3 id="prompts-with-more-than-text">Prompts with more than text<a class="headerlink" href="#prompts-with-more-than-text" title="Permanent link">&para;</a></h3>
-<div class="language-ruby highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">session</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="o">[</span><span class="s2">"What is wrong here?"</span><span class="p">,</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">Content</span><span class="o">.</span><span class="n">image</span><span class="p">(</span><span class="s2">"screen.png"</span><span class="p">),</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">Content</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="s2">"app.rb"</span><span class="p">)</span><span class="o">]</span><span class="p">)</span>
+<div class="language-ruby highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">session</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="o">[</span><span class="s2">"What is wrong here?"</span><span class="p">,</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">Content</span><span class="o">.</span><span class="n">image</span><span class="p">(</span><span class="s2">"screen.png"</span><span class="p">),</span><span class="w"> </span><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">Content</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="s2">"app.rb"</span><span class="p">)</span><span class="o">]</span><span class="p">)</span>
 </span></code></pre></div>
 <h2 id="errors-say-what-happened">Errors say what happened<a class="headerlink" href="#errors-say-what-happened" title="Permanent link">&para;</a></h2>
 <p>Errors are raised, and carry the other side's reason:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>Invalid params: Invalid value for config option model: nope. (SimpleAcp::InvalidParams)
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>my-agent exited with status 3: no API key found (SimpleAcp::ConnectionClosed)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>Invalid params: Invalid value for config option model: nope. (SimpleAcp::InvalidParams)
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>my-agent exited with status 3: no API key found (SimpleAcp::ConnectionClosed)
 </span></code></pre></div>
-<p>In an agent, raise <code>SimpleAcp::AuthRequired</code>, <code>InvalidParams</code>, <code>ResourceNotFound</code> or another <code>ProtocolError</code> to choose what the client sees. Any other exception goes to stderr, and the client is told only "Internal error", so nothing private leaks.</p>
+<p>In an agent, raise <code>SimpleAcp::AuthRequired</code>, <code>InvalidParams</code>, <code>ResourceNotFound</code> or another <code>ProtocolError</code> to choose what the client sees. Any other exception goes to stderr, and the request fails with only "Internal error". One exception to that: when the block of a <code>tool_call</code> raises, the user sees the exception's message in the failed tool call. Rescue it inside the block if it may hold something private.</p>
 <h2 id="every-message-is-a-ruby-object">Every message is a Ruby object<a class="headerlink" href="#every-message-is-a-ruby-object" title="Permanent link">&para;</a></h2>
 <p>The types in <code>SimpleAcp::V1</code> are built from the official schema, which ships with the gem. They take symbols and nested hashes, check what you pass, and keep fields they do not know.</p>
-<div class="language-ruby highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">V1</span><span class="o">::</span><span class="no">PromptResponse</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="ss">stop_reason</span><span class="p">:</span><span class="w"> </span><span class="ss">:bored</span><span class="p">)</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="c1"># InvalidParams: PromptResponse.stop_reason: expected one of end_turn, max_tokens, ..., got "bored"</span>
+<div class="language-ruby highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">V1</span><span class="o">::</span><span class="no">PromptResponse</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="ss">stop_reason</span><span class="p">:</span><span class="w"> </span><span class="ss">:bored</span><span class="p">)</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1"># InvalidParams: PromptResponse.stop_reason: expected one of end_turn, max_tokens, ..., got "bored"</span>
 </span></code></pre></div>
 <p><code>client.call("session/list", cwd: "/x")</code> calls any method in the protocol this way.</p>
 <h2 id="test-your-agent">Test your agent<a class="headerlink" href="#test-your-agent" title="Permanent link">&para;</a></h2>
-<div class="language-ruby highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nb">require</span><span class="w"> </span><span class="s2">"simple_acp/testing"</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">Testing</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">agent</span><span class="p">,</span><span class="w"> </span><span class="ss">permission</span><span class="p">:</span><span class="w"> </span><span class="ss">:allow</span><span class="p">)</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">client</span><span class="o">|</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span><span class="n">assert_equal</span><span class="w"> </span><span class="s2">"You said: hi"</span><span class="p">,</span><span class="w"> </span><span class="n">client</span><span class="o">.</span><span class="n">new_session</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="s2">"hi"</span><span class="p">)</span><span class="o">.</span><span class="n">text</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="k">end</span>
+<div class="language-ruby highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nb">require</span><span class="w"> </span><span class="s2">"simple_acp/testing"</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="no">SimpleAcp</span><span class="o">::</span><span class="no">Testing</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">agent</span><span class="p">,</span><span class="w"> </span><span class="ss">permission</span><span class="p">:</span><span class="w"> </span><span class="ss">:allow</span><span class="p">)</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="o">|</span><span class="n">client</span><span class="o">|</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="n">assert_equal</span><span class="w"> </span><span class="s2">"You said: hi"</span><span class="p">,</span><span class="w"> </span><span class="n">client</span><span class="o">.</span><span class="n">new_session</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="s2">"hi"</span><span class="p">)</span><span class="o">.</span><span class="n">text</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="k">end</span>
 </span></code></pre></div>
 <p>The agent and the client run in the same process, so this takes about a millisecond.</p>
 <h2 id="try-any-agent-from-a-terminal">Try any agent from a terminal<a class="headerlink" href="#try-any-agent-from-a-terminal" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>simple_acp<span class="w"> </span>inspect<span class="w"> </span>--<span class="w"> </span>claude-agent-acp<span class="w">                     </span><span class="c1"># what it supports, and its models</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>simple_acp<span class="w"> </span>ask<span class="w"> </span>--set<span class="w"> </span><span class="nv">model</span><span class="o">=</span>haiku<span class="w"> </span><span class="s2">"Hello"</span><span class="w"> </span>--<span class="w"> </span>claude-agent-acp
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>simple_acp<span class="w"> </span>inspect<span class="w"> </span>--<span class="w"> </span>claude-agent-acp<span class="w">                     </span><span class="c1"># what it supports, and its models</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>simple_acp<span class="w"> </span>ask<span class="w"> </span>--set<span class="w"> </span><span class="nv">model</span><span class="o">=</span>haiku<span class="w"> </span><span class="s2">"Hello"</span><span class="w"> </span>--<span class="w"> </span>claude-agent-acp
 </span></code></pre></div>
 <h2 id="what-is-not-here-yet">What is not here yet<a class="headerlink" href="#what-is-not-here-yet" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1060,7 +1164,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.path", "navigation.indexes", "navigation.top", "toc.follow", "search.suggest", "search.highlight", "search.share", "header.autohide", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.tooltips", "content.action.edit", "content.action.view"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": "0.1.0"}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.path", "navigation.indexes", "navigation.top", "toc.follow", "search.suggest", "search.highlight", "search.share", "header.autohide", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.tooltips", "content.action.edit", "content.action.view"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": "0.1.1"}</script>
     
     
       <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
