@@ -1,387 +1,190 @@
 # SimpleAcp
 
-> **DEPRECATED:** The ACP (Agent Communication Protocol) specification is dead. It was absorbed into the [A2A (Agent-to-Agent) specification](https://github.com/google-deepmind/agent2agent), which is now maintained by the Linux Foundation. As a result, this gem is no longer useful. The successor Ruby gem for agent-to-agent communication is **[simple_a2a](https://github.com/madbomber/simple_a2a)**.
+The [Agent Client Protocol](https://agentclientprotocol.com) (ACP) for Ruby. ACP is how editors such as Zed talk to coding agents such as Claude Code. With this gem you can:
 
-> **CAUTION:** This project is under active development. The API and documentation may not necessarily reflect the current codebase.
+- **Write an agent** in Ruby that any ACP editor can run.
+- **Drive an agent** from Ruby: a script, a web app, a test, or an editor of your own.
 
-<table>
-  <tr>
-    <td width="40%">
-      <img src="docs/assets/images/simple_acp.jpg" alt="SimpleAcp - Robots communicating in binary" width="100%">
-    </td>
-    <td width="60%" valign="top">
-      <strong>A Ruby implementation of the Agent Communication Protocol (ACP)</strong>
-      <br><br>
-      SimpleAcp provides an open protocol for communication between AI agents, applications, and humans. Build agent servers that host multiple agents, connect with HTTP clients, and stream responses in real-time via Server-Sent Events.
-      <br><br>
-      <table>
-        <tr>
-          <td>:robot: Full ACP Protocol</td>
-          <td>:arrows_counterclockwise: Sync/Async/Stream</td>
-        </tr>
-        <tr>
-          <td>:speech_balloon: Session Management</td>
-          <td>:framed_picture: Multimodal Messages</td>
-        </tr>
-        <tr>
-          <td>:floppy_disk: Pluggable Storage</td>
-          <td>:zap: SSE Streaming</td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
+> **Before 0.1.0 this gem was something else.** Version 0.0.1 implemented the Agent *Communication* Protocol, a different protocol with the same initials, which has since become part of [A2A](https://github.com/a2aproject/A2A). For agents that talk to each other, use [simple_a2a](https://github.com/madbomber/simple_a2a).
 
-<p align="center">
-  <a href="https://madbomber.github.io/simple_acp/getting-started/installation/">Install</a> •
-  <a href="https://madbomber.github.io/simple_acp/getting-started/quick-start/">Quick Start</a> •
-  <a href="https://madbomber.github.io/simple_acp/">Documentation</a> •
-  <a href="https://github.com/i-am-bee/acp">ACP Specification</a>
-</p>
+<img src="docs/assets/images/simple_acp.jpg" alt="Robots communicating in binary" width="40%">
 
----
+## Install
 
-## Features
-
-- **Full ACP Protocol Support**: Implements the ACP specification including agents, runs, sessions, and events
-- **Multiple Run Modes**: Synchronous, asynchronous, and streaming execution
-- **Session Management**: Maintain state and conversation history across interactions
-- **Multimodal Messages**: Support for text, JSON, images, and URL references
-- **Pluggable Storage**: In-memory, Redis, and PostgreSQL backends
-- **SSE Streaming**: Server-Sent Events for real-time response streaming
-- **Falcon Server**: Fiber-based concurrency for efficient handling of concurrent connections
-
-## Documentation
-
-For comprehensive guides, tutorials, and API reference, visit the **[SimpleAcp Documentation](https://madbomber.github.io/simple_acp/)**.
-
-The documentation covers:
-
-- [Installation & Quick Start](https://madbomber.github.io/simple_acp/getting-started/installation/)
-- [Core Concepts](https://madbomber.github.io/simple_acp/core-concepts/) (Messages, Agents, Runs, Sessions, Events)
-- [Server Guide](https://madbomber.github.io/simple_acp/server/) (Creating Agents, Streaming, Multi-Turn Conversations)
-- [Client Guide](https://madbomber.github.io/simple_acp/client/) (Sync/Async, Streaming, Session Management)
-- [Storage Backends](https://madbomber.github.io/simple_acp/storage/) (Memory, Redis, PostgreSQL, Custom)
-- [API Reference](https://madbomber.github.io/simple_acp/api/)
-
-## Installation
-
-Add this line to your application's Gemfile:
-
-```ruby
-gem 'simple_acp'
+```sh
+bundle add simple_acp
 ```
 
-Or install it directly:
+It needs Ruby 4.0 or later, and no other gems. It speaks ACP protocol version 1, from ACP v1.0.0 up to schema release 1.39.1.
 
-```bash
-gem install simple_acp
-```
-
-## Quick Start
-
-### Creating an Agent Server
+## Write an agent
 
 ```ruby
-require 'simple_acp'
+#!/usr/bin/env ruby
+require "simple_acp"
 
-server = SimpleAcp::Server::Base.new
+SimpleAcp.agent("echo", version: "1.0") do
+  on_prompt { |turn| turn.say "You said: #{turn.text}" }
+end.run
+```
 
-# Register an agent using block syntax
-server.agent("echo", description: "Echoes everything") do |context|
-  Enumerator.new do |yielder|
-    context.input.each do |message|
-      yielder << SimpleAcp::Server::RunYield.new(
-        SimpleAcp::Models::Message.agent(message.text_content)
-      )
-    end
+That is a complete agent. Make the file executable and name it in your editor's agent settings.
+
+A `turn` is one prompt and all you do to answer it:
+
+```ruby
+on_prompt do |turn|
+  turn.think "Looking at the config first."
+  turn.plan("Read the config" => :in_progress, "Fix the port" => :pending)
+
+  text = turn.tool_call("Read config.yml", kind: :read) { turn.read_file("config.yml") }
+
+  turn.tool_call("Change the port", kind: :edit) do |call|
+    call.diff("#{turn.session.cwd}/config.yml", text, text.sub("80", "8080"))
+    next "Not allowed" unless call.ask_permission.allowed?
+
+    turn.write_file("config.yml", text.sub("80", "8080"))
+  end
+
+  result = turn.run("rake", "test")
+  turn.say result.success? ? "Done." : "The tests fail:\n#{result.output}"
+end
+```
+
+| Call | Does |
+|---|---|
+| `say`, `think` | stream the answer, or the reasoning |
+| `plan`, `tool_call`, `update` | show progress |
+| `ask_permission` | asks the user to approve a tool call |
+| `ask(message, **fields)` | asks the user to fill in a form |
+| `read_file`, `write_file` | use the editor's files, unsaved changes included |
+| `run(command, *args)` | runs a command in the editor's terminal |
+| `cancelled?`, `on_cancel` | for stopping work of your own |
+
+### You do not declare capabilities
+
+Defining a handler advertises what it supports. Add `on_load_session` and the editor learns that sessions can be loaded.
+
+| Handler | Receives |
+|---|---|
+| `on_prompt` | `turn` |
+| `on_new_session`, `on_load_session`, `on_resume_session`, `on_close_session` | `session, request` |
+| `on_set_mode`, `on_set_config_option`, `on_set_title` | `session, request` |
+| `on_list_sessions`, `on_delete_session`, `on_session_options` | `request` |
+| `on_authenticate`, `on_logout`, `on_auth_status` | `request` |
+| `on_extension("_yours/method")` | `params` |
+
+Return a hash with the fields of the answer, or nothing if there are none. `session.data` is a hash of your own that lasts as long as the session.
+
+`accepts :image, :audio, :embedded_context` takes more than text in prompts. You can also subclass `SimpleAcp::Agent` and define methods named `prompt`, `new_session` and so on.
+
+### Cancelling just works
+
+When the user cancels, the call your agent is waiting in, or its next one, raises `SimpleAcp::Cancelled`. Commands are killed, open tool calls are marked failed, and the prompt ends as `cancelled`. For work the gem cannot see, such as a request to a model, use `turn.on_cancel { ... }`.
+
+### `puts` is safe
+
+The protocol runs over stdout, where one stray line would break it. `run` keeps the real stdout to itself and points `$stdout` at stderr, for programs your agent starts as well.
+
+## Drive an agent
+
+```ruby
+require "simple_acp"
+
+SimpleAcp.connect("claude-agent-acp") do |client|
+  session = client.new_session(cwd: "/path/to/project")
+  puts session.prompt("What does this project do?").text
+end
+```
+
+To follow along, give `prompt` a block:
+
+```ruby
+reply = session.prompt("Fix the failing test", timeout: 600) do |update|
+  case update
+  when SimpleAcp::V1::SessionUpdate::AgentMessageChunk then print update.content.text
+  when SimpleAcp::V1::SessionUpdate::ToolCall          then puts "[#{update.kind}] #{update.title}"
   end
 end
+reply.stop_reason # "end_turn"
+reply.tool_calls  # each tool call's latest state, by id
+```
 
-# Register a simple greeting agent
-server.agent("greeter", description: "Greets the user") do |context|
-  name = context.input.first&.text_content || "World"
-  SimpleAcp::Models::Message.agent("Hello, #{name}!")
+`session.cancel` stops a prompt from another thread. `session.set(:model, :opus)` changes one of the agent's options, listed in `session.config_options`.
+
+### What the agent may do
+
+By default an agent gets nothing from your side: permission requests are rejected, and it has no access to files or commands through you. An agent such as Claude Code also has tools of its own, which follow its own settings.
+
+```ruby
+SimpleAcp.connect("my-agent",
+                  permission: ->(request) { request.tool_call.kind == "read" ? :allow : :reject },
+                  files:      true,
+                  terminals:  SimpleAcp::Terminals.new { |request| request.command == "git" })
+```
+
+| Option | Values |
+|---|---|
+| `permission:` | `:reject` (default), `:allow`, `:allow_always`, or a callable |
+| `files:` | `true`, `:read_only`, a `SimpleAcp::Files`, or your own object |
+| `terminals:` | `true`, a `SimpleAcp::Terminals`, or your own object |
+| `elicitation:` | a callable that returns the answers to a form |
+| `on_update:` | a callable for every update of every session |
+
+`SimpleAcp::Files` stays inside the session's directories, follows symbolic links before checking, and refuses to write to places that decide what gets run, such as `.git` and `.vscode`. `Terminals` is not a sandbox: a command that is allowed to run can do anything you can.
+
+### Prompts with more than text
+
+```ruby
+session.prompt(["What is wrong here?", SimpleAcp::Content.image("screen.png"), SimpleAcp::Content.link("app.rb")])
+```
+
+## Errors say what happened
+
+Errors are raised, and carry the other side's reason:
+
+```
+Invalid params: Invalid value for config option model: nope. (SimpleAcp::InvalidParams)
+my-agent exited with status 3: no API key found (SimpleAcp::ConnectionClosed)
+```
+
+In an agent, raise `SimpleAcp::AuthRequired`, `InvalidParams`, `ResourceNotFound` or another `ProtocolError` to choose what the client sees. Any other exception goes to stderr, and the client is told only "Internal error", so nothing private leaks.
+
+## Every message is a Ruby object
+
+The types in `SimpleAcp::V1` are built from the official schema, which ships with the gem. They take symbols and nested hashes, check what you pass, and keep fields they do not know.
+
+```ruby
+SimpleAcp::V1::PromptResponse.new(stop_reason: :bored)
+# InvalidParams: PromptResponse.stop_reason: expected one of end_turn, max_tokens, ..., got "bored"
+```
+
+`client.call("session/list", cwd: "/x")` calls any method in the protocol this way.
+
+## Test your agent
+
+```ruby
+require "simple_acp/testing"
+
+SimpleAcp::Testing.connect(agent, permission: :allow) do |client|
+  assert_equal "You said: hi", client.new_session.prompt("hi").text
 end
-
-# Start the server
-server.run(port: 8000)
 ```
 
-### Using the Client
+The agent and the client run in the same process, so this takes about a millisecond.
 
-```ruby
-require 'simple_acp'
+## Try any agent from a terminal
 
-client = SimpleAcp::Client::Base.new(base_url: "http://localhost:8000")
-
-# List available agents
-agents = client.agents
-puts agents.agents.map(&:name)
-
-# Run an agent synchronously
-run = client.run_sync(
-  agent: "echo",
-  input: [SimpleAcp::Models::Message.user("Hello, SimpleAcp!")]
-)
-
-puts run.output.first.text_content
-# => "Hello, SimpleAcp!"
-
-# Run with streaming
-client.run_stream(agent: "echo", input: "Streaming test") do |event|
-  case event
-  when SimpleAcp::Models::MessagePartEvent
-    print event.part.content
-  when SimpleAcp::Models::RunCompletedEvent
-    puts "\nDone!"
-  end
-end
+```sh
+simple_acp inspect -- claude-agent-acp                     # what it supports, and its models
+simple_acp ask --set model=haiku "Hello" -- claude-agent-acp
 ```
 
-## API Reference
+## What is not here yet
 
-### Server
-
-The `SimpleAcp::Server::Base` class hosts agents and handles incoming requests.
-
-```ruby
-server = SimpleAcp::Server::Base.new(storage: SimpleAcp::Storage::Memory.new)
-
-# Register agents
-server.agent("name", description: "...", input_content_types: ["text/plain"]) do |context|
-  # context.input - array of input messages
-  # context.session - current session (if any)
-  # context.history - conversation history
-  # context.state - session state
-  # context.set_state(data) - update session state
-  # context.await_message(prompt) - request client input
-
-  # Return messages or yield them for streaming
-  SimpleAcp::Models::Message.agent("Response")
-end
-
-# Run programmatically
-run = server.run_sync(agent_name: "name", input: messages)
-
-# Or start HTTP server
-server.run(port: 8000)
-```
-
-### Client
-
-The `SimpleAcp::Client::Base` class communicates with ACP servers.
-
-```ruby
-client = SimpleAcp::Client::Base.new(base_url: "http://localhost:8000")
-
-# Discovery
-client.ping                    # Health check
-client.agents                  # List agents
-client.agent("name")           # Get agent manifest
-
-# Execution
-client.run_sync(agent: "name", input: messages)
-client.run_async(agent: "name", input: messages)
-client.run_stream(agent: "name", input: messages) { |event| ... }
-
-# Run management
-client.run_status(run_id)
-client.run_events(run_id)
-client.run_cancel(run_id)
-
-# Resume awaited runs
-client.run_resume_sync(run_id: id, await_resume: resume_payload)
-client.run_resume_stream(run_id: id, await_resume: resume_payload) { |e| ... }
-
-# Session management
-client.use_session(session_id)
-client.clear_session
-```
-
-### Models
-
-#### Message
-
-```ruby
-# Create messages
-SimpleAcp::Models::Message.user("Hello")
-SimpleAcp::Models::Message.agent("Response")
-
-# With multiple parts
-SimpleAcp::Models::Message.user(
-  SimpleAcp::Models::MessagePart.text("Some text"),
-  SimpleAcp::Models::MessagePart.json({ key: "value" })
-)
-
-# Access content
-message.role           # "user" or "agent"
-message.parts          # Array of MessagePart
-message.text_content   # Combined text from all parts
-```
-
-#### MessagePart
-
-```ruby
-# Factory methods
-SimpleAcp::Models::MessagePart.text("Hello")
-SimpleAcp::Models::MessagePart.json({ key: "value" })
-SimpleAcp::Models::MessagePart.image(base64_data, mime_type: "image/png")
-SimpleAcp::Models::MessagePart.from_url("https://...", content_type: "image/jpeg")
-
-# Properties
-part.content_type      # MIME type
-part.content           # Inline content
-part.content_url       # URL reference
-part.content_encoding  # "plain" or "base64"
-part.text?             # Is text content?
-part.json?             # Is JSON content?
-part.image?            # Is image content?
-```
-
-#### Run
-
-```ruby
-run.run_id         # UUID
-run.agent_name     # Agent that executed
-run.status         # Current status
-run.output         # Output messages
-run.error          # Error if failed
-run.session_id     # Associated session
-
-# Status checks
-run.terminal?      # Is in final state?
-run.completed?
-run.failed?
-run.cancelled?
-run.awaiting?
-```
-
-### Storage Backends
-
-#### Memory (Default)
-
-```ruby
-storage = SimpleAcp::Storage::Memory.new
-server = SimpleAcp::Server::Base.new(storage: storage)
-```
-
-#### Redis
-
-```ruby
-require 'simple_acp/storage/redis'
-
-storage = SimpleAcp::Storage::Redis.new(
-  url: "redis://localhost:6379",
-  ttl: 86400  # 24 hours
-)
-server = SimpleAcp::Server::Base.new(storage: storage)
-```
-
-#### PostgreSQL
-
-```ruby
-require 'simple_acp/storage/postgresql'
-
-storage = SimpleAcp::Storage::PostgreSQL.new(
-  url: "postgres://localhost/simple_acp_production"
-)
-server = SimpleAcp::Server::Base.new(storage: storage)
-```
-
-## Advanced Usage
-
-### Stateful Agents with Sessions
-
-```ruby
-server.agent("counter") do |context|
-  count = (context.state || 0) + 1
-  context.set_state(count)
-  SimpleAcp::Models::Message.agent("Count: #{count}")
-end
-
-# Client maintains session across requests
-client.use_session("my-session")
-client.run_sync(agent: "counter", input: "increment")  # Count: 1
-client.run_sync(agent: "counter", input: "increment")  # Count: 2
-```
-
-### Awaiting Client Input
-
-```ruby
-server.agent("questioner") do |context|
-  Enumerator.new do |yielder|
-    # Ask a question
-    result = context.await_message(
-      SimpleAcp::Models::Message.agent("What is your name?")
-    )
-    yielder << result
-
-    # When resumed, result will contain the client's response
-    # This part runs after run_resume is called
-    name = context.resume_message&.text_content
-    yielder << SimpleAcp::Server::RunYield.new(
-      SimpleAcp::Models::Message.agent("Hello, #{name}!")
-    )
-  end
-end
-
-# Client side
-run = client.run_sync(agent: "questioner", input: "start")
-# run.awaiting? => true
-
-run = client.run_resume_sync(
-  run_id: run.run_id,
-  await_resume: SimpleAcp::Models::MessageAwaitResume.new(
-    message: SimpleAcp::Models::Message.user("Alice")
-  )
-)
-# run.output includes "Hello, Alice!"
-```
-
-## HTTP API Endpoints
-
-When running as an HTTP server, these endpoints are available:
-
-- `GET /ping` - Health check
-- `GET /agents` - List agents
-- `GET /agents/:name` - Get agent manifest
-- `POST /runs` - Create a run
-- `GET /runs/:id` - Get run status
-- `POST /runs/:id` - Resume awaited run
-- `POST /runs/:id/cancel` - Cancel run
-- `GET /runs/:id/events` - Get run events
-- `GET /session/:id` - Get session info
-
-## Development
-
-```bash
-# Install dependencies
-bundle install
-
-# Run tests
-bundle exec rake test
-
-# Run a specific test
-bundle exec ruby -Ilib:test test/simple_acp/models/message_test.rb
-```
-
-## A Note on ACP as a Standard
-
-This gem implements the Agent Communication Protocol specification, but I have reservations about ACP becoming "the" standard for agent-to-agent communication. Like MCP before it, ACP suffers from conceptual ambiguity—the protocol designers seem unable to clearly distinguish between what constitutes an "agent" versus a "tool." This fundamental confusion permeates both protocols.
-
-Whether ACP achieves the same de facto adoption that MCP has gained remains to be seen. MCP's prevalence stems largely from momentum and network effects rather than technical superiority. ACP may follow the same path simply because it exists and others adopt it, not because it represents the best possible design for inter-agent communication.
-
-For now, this implementation provides a practical way to work with ACP-compatible systems while we wait to see how the agent communication landscape evolves.
+- Version 2 of the protocol, which is in preview. The gem speaks version 1.
+- HTTP and WebSocket transports. Any object with `read`, `write` and `close` can be a transport.
 
 ## License
 
-Apache License 2.0 - See LICENSE file for details.
-
-## Contributing
-
-1. Fork it
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Add some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create a new Pull Request
+[Apache 2.0](LICENSE.txt). `schema/v1.json` comes from the [Agent Client Protocol](https://github.com/agentclientprotocol/agent-client-protocol) project, also under Apache 2.0.

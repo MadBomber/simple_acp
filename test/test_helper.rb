@@ -1,49 +1,34 @@
 # frozen_string_literal: true
 
-$LOAD_PATH.unshift File.expand_path("../lib", __dir__)
-
-require "bundler/setup"
-require "simple_acp"
 require "minitest/autorun"
-require "minitest/reporters"
-require "rack/test"
-# No mocks - tests use real objects and integrations
+require "timeout"
+require "tmpdir"
+require "stringio"
+require "simple_acp"
+require "simple_acp/testing"
+require "simple_acp/cli"
 
-Minitest::Reporters.use! Minitest::Reporters::SpecReporter.new
+V1 = SimpleAcp::V1
 
-# Helper module for creating test servers
-module TestHelpers
-  def create_test_server
-    server = SimpleAcp::Server::Base.new
+class AcpTest < Minitest::Test
+  # No test may hang: a deadlock is a failure.
+  def run
+    Timeout.timeout(20) { super }
+  end
 
-    server.agent("echo", description: "Echoes input messages") do |context|
-      Enumerator.new do |yielder|
-        context.input.each do |message|
-          yielder << SimpleAcp::Server::RunYield.new(
-            SimpleAcp::Models::Message.agent(message.text_content)
-          )
-        end
-      end
+  def agent(name = "test", &) = SimpleAcp.agent(name, &)
+
+  # Connects a client to an agent in this process, collecting handler errors.
+  def connect(agent, **, &)
+    @errors = []
+    SimpleAcp::Testing.connect(agent, on_error: ->(error, _where) { @errors << error }, **, &)
+  end
+
+  def eventually(seconds = 3)
+    limit = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+    until yield
+      flunk "still not true after #{seconds} seconds" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > limit
+      sleep 0.005
     end
-
-    server.agent("greeter", description: "Greets the user") do |context|
-      name = context.input.first&.text_content || "World"
-      SimpleAcp::Models::Message.agent("Hello, #{name}!")
-    end
-
-    server
   end
-
-  def user_message(content)
-    SimpleAcp::Models::Message.user(content)
-  end
-
-  def agent_message(content)
-    SimpleAcp::Models::Message.agent(content)
-  end
-end
-
-# Base test class with helpers
-class SimpleAcpTestCase < Minitest::Test
-  include TestHelpers
 end

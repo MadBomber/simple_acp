@@ -1,0 +1,6 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "simple_acp/cli"
+
+exit SimpleAcp::CLI.new.run(ARGV)
